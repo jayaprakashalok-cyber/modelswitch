@@ -1,6 +1,27 @@
+<p align="center"><img src="logo.svg" width="120" alt="ModelSwitch logo"></p>
+
 # ModelSwitch
 
-Sends each request to a small, medium or large local [Ollama](https://ollama.com) model, depending on how hard it looks. Runs on your own computer.
+**The right local model for each job, chosen automatically.**
+
+A small model answers quickly but struggles with hard questions. A big model does better but is slow on an ordinary PC. ModelSwitch sits between your app and [Ollama](https://ollama.com), looks at each request, and passes it to a small, medium or large model.
+
+```
+Your app  ->  ModelSwitch  ->  Ollama
+                  |-- simple  ->  small model
+                  |-- medium  ->  medium model
+                  |-- hard    ->  big model
+```
+
+## Features
+- Automatic model choice, with `/hard` to force the big one
+- Install models from the app, all at once or one by one, with a progress bar
+- Choose which model handles each level
+- Works with apps that accept a local OpenAI, Ollama or Anthropic address
+- Windows and Linux, x64 and ARM
+- Asks before updating itself
+
+The three bars in the logo stand for the three model sizes.
 
 ## Install
 Install Ollama first, then download from the Releases page.
@@ -50,3 +71,6 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o modelswitch-linux-x64 .
 go test ./...
 ```
 Use `arm64` for ARM. License: MIT.
+
+## Credits
+Built with help from Claude, by Anthropic.
