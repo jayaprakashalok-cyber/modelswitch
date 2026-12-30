@@ -1,0 +1,70 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width">
+<title>ModelSwitch</title><link rel=icon href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'><rect width='256' height='256' rx='56' fill='%231a203c'/><path stroke='%231f9e89' stroke-width='48' stroke-linecap='round' d='M68 184v-8'/><path stroke='%23d99a1c' stroke-width='48' stroke-linecap='round' d='M128 184v-56'/><path stroke='%23d1495b' stroke-width='48' stroke-linecap='round' d='M188 184V76'/></svg>"><style>
+:root{color-scheme:light dark;--bg:#eef1f8;--card:#fff;--ink:#17203a;--soft:#5b6480;--line:#d5daea;--go:#3346d3;--l:#1f9e89;--m:#d99a1c;--h:#d1495b}
+@media(prefers-color-scheme:dark){:root{--bg:#10142a;--card:#1a203c;--ink:#eef0fa;--soft:#a6adc8;--line:#2e365c;--go:#7f8cff}}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;max-width:52rem;margin:auto;padding:2rem 1.25rem}
+h1{font-size:2.4rem;margin:0;letter-spacing:-.03em}h2{font-size:1.15rem;margin:0 0 .8rem}
+#status{color:var(--soft);margin:.2rem 0 1.5rem}section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.25rem;margin-bottom:1rem}
+#tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.8rem;align-items:end;margin-bottom:1rem}
+#tiers label{display:flex;flex-direction:column;justify-content:space-between;gap:.8rem;border:1px solid var(--line);border-top:6px solid var(--l);border-radius:10px;padding:.8rem;min-height:6.5rem;font-weight:600}
+#tiers label:nth-child(2){border-top-color:var(--m);min-height:8rem}#tiers label:nth-child(3){border-top-color:var(--h);min-height:9.5rem}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.5rem;margin-bottom:1rem}
+#list label{display:flex;gap:.6rem;align-items:center;border:1px solid var(--line);border-radius:8px;padding:.5rem .7rem}
+button,select,input:not([type=checkbox]){font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.45rem .9rem;max-width:100%}
+button{border-color:var(--go);color:var(--go);font-weight:600;cursor:pointer}button:hover{background:var(--go);color:var(--card)}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+code{display:inline-block;background:var(--bg);border-radius:6px;padding:.15rem .45rem;overflow-wrap:anywhere;user-select:all}#prog:empty,#up:empty{display:none}progress{width:100%;height:14px;accent-color:var(--go)}
+</style><h1><img alt="" width=44 height=44 style="vertical-align:-8px;margin-right:.5rem" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'><rect width='256' height='256' rx='56' fill='%231a203c'/><path stroke='%231f9e89' stroke-width='48' stroke-linecap='round' d='M68 184v-8'/><path stroke='%23d99a1c' stroke-width='48' stroke-linecap='round' d='M128 184v-56'/><path stroke='%23d1495b' stroke-width='48' stroke-linecap='round' d='M188 184V76'/></svg>">ModelSwitch</h1><p id=status>Checking Ollama…</p><p id=up></p>
+<section><h2>Which model handles what</h2><div id=tiers></div><button onclick=save()>Save choices</button></section>
+<section><h2>Install models</h2><div id=list></div>
+<button onclick=install(picked())>Install selected</button> <button onclick=install(S.catalog)>Install all</button>
+<p><input id=own placeholder="Another model, e.g. phi4"> <button onclick="install([own.value.trim()])">Install this model</button>
+<p id=prog role=status></p><progress id=bar max=100 hidden></progress></section>
+<section><h2>Connect your app</h2>
+<p><b>Open Ultron:</b> in <code>.openjarvis\cloud-keys.env</code> in your user folder, set<br><code>OLLAMA_HOST=http://127.0.0.1:11500</code><br>then restart Ultron.
+<p><b>Claude Code, Codex or OpenCode</b> (change the last word), in PowerShell:<br><code>&amp; "$env:LOCALAPPDATA\ModelSwitch\modelswitch.exe" run claude</code>
+<p><b>Other apps:</b> address <code>http://127.0.0.1:11500/v1</code>, model <code>auto</code>, any key.
+<p><b>OpenJarvis:</b> in <code>.openjarvis\config.toml</code>, under <code>[engine.ollama]</code>, set <code>host = "http://127.0.0.1:11500"</code>
+<p>Start a message with <code>/hard</code> to force the big model.</section>
+<section><h2>Updates</h2><p id=ver></p><input id=gh placeholder="username/modelswitch"> <button onclick=saveRepo()>Save</button>
+<p><button onclick=preview()>Preview an update</button><p id=pt role=status></p><progress id=pbar max=100 hidden></progress></section>
+<script>
+let S, busy=false
+const el=(t,p,x)=>{const e=document.createElement(t);Object.assign(e,p);x.append(e);return e}
+async function load(){S=await (await fetch('/state')).json()
+const have=S.installed||[]
+status.textContent=S.installed?'Ollama is running. '+have.length+' models installed.':'Ollama is not running. Start it, then reload this page.'
+tiers.textContent='';list.textContent=''
+for(const [k,n] of [['low','Simple tasks'],['medium','Medium tasks'],['high','Hard tasks']]){
+const l=el('label',{textContent:n},tiers),s=el('select',{id:k},l)
+for(const m of new Set([S.tiers[k],...have]))el('option',{textContent:m},s)}
+for(const m of S.catalog){const l=el('label',{},list)
+el('input',{type:'checkbox',value:m,disabled:have.includes(m)},l);l.append(m+(have.includes(m)?' (installed)':''))}}
+const picked=()=>[...list.querySelectorAll(':checked')].map(c=>c.value)
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})
+async function save(){await post('/tiers',{low:low.value,medium:medium.value,high:high.value});prog.textContent='Choices saved.'}
+async function install(models){if(busy)return;busy=true;const failed=[]
+for(const m of models.filter(m=>m&&!(S.installed||[]).includes(m))){try{
+const r=await post('/api/pull',{model:m}),rd=r.body.getReader(),d=new TextDecoder();let buf='',ok=false
+for(;;){const {value,done}=await rd.read();if(done)break
+buf+=d.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop()
+for(const line of lines){const j=JSON.parse(line);if(j.status==='success')ok=true
+if(j.total){bar.hidden=false;bar.value=100*(j.completed||0)/j.total}
+prog.textContent=m+': '+(j.error||j.status)+(j.total?' '+Math.round(100*(j.completed||0)/j.total)+'%':'')}}
+if(!ok)failed.push(m)}catch(e){failed.push(m)}}
+busy=false;bar.hidden=true;prog.textContent=failed.length?'Could not install: '+failed.join(', '):'Install finished.';load()}
+async function check(){const s=await (await fetch('/state')).json()
+if(!s.update)return
+up.textContent='Version '+s.update+' is available. '
+el('button',{textContent:'Update now',onclick:async()=>{up.textContent='Downloading update… ';const b=el('progress',{max:100,value:0},up)
+const t=setInterval(async()=>b.value=await (await fetch('/progress')).json(),300)
+const r=await post('/update',{});clearInterval(t)
+if(r.ok)setTimeout(()=>location.reload(),4000);else up.textContent='Update failed: '+(await r.json()).error}},up)}
+async function saveRepo(){const r=await post('/repo',{repo:gh.value.trim()})
+if(r.ok)location.reload();else ver.textContent=(await r.json()).error}
+fetch('/state').then(r=>r.json()).then(s=>{gh.value=s.repo;ver.textContent='You have '+s.version+'. Enter the GitHub project to get updates from.'})
+function preview(){let v=0;pbar.hidden=false
+const t=setInterval(()=>{pbar.value=v+=2;pt.textContent='Preview only: '+v+'%'
+if(v>=100){clearInterval(t);pt.textContent='Preview finished. Nothing was downloaded or changed.'}},80)}
+load().then(check)
+</script>
